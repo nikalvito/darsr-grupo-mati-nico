@@ -1,0 +1,741 @@
+{
+  "meta": {
+    "grupo": "Grupo 67",
+    "numeroGrupo": 67,
+    "empresa": "Empresa INKA",
+    "asignatura": "Diseño de Arquitectura de Redes Seguras",
+    "sede": "INACAP La Serena",
+    "docente": "Marcos Rodríguez Cerda",
+    "fecha": "2026-12-08",
+    "urlSistema": "https://darsr-grupo-mati-nico.pages.dev",
+    "urlRepo": "https://github.com/nikalvito/darsr-grupo-mati-nico",
+    "integrantes": [
+      {
+        "nombre": "Nicolás Godoy",
+        "usuarioGithub": "nikalvito",
+        "rol": "Arquitectura Cloud AWS & Remediación Backend"
+      },
+      {
+        "nombre": "Matías (Mati)",
+        "usuarioGithub": "mati",
+        "rol": "Gobernanza SGSI, SoA ISO 27001 & Auditoría Compliance-as-Code"
+      }
+    ]
+  },
+  "alcance": {
+    "descripcion": "El Sistema de Gestión de Seguridad de la Información (SGSI) abarca la plataforma comercial web de Empresa INKA (catálogo de productos, carrito de operaciones, checkout con datos personales de clientes y panel administrativo) y su base de datos relacional (inka_g67), cubriendo la transición desde su infraestructura On-Premise (DMZ 200.100.0.0/29) hacia la arquitectura cloud segmentada en Amazon Web Services (VPC 10.67.0.0/16).",
+    "objetivos": [
+      "Eliminar la exposición directa de servidores web y bases de datos mediante aislamiento en subred pública (10.67.1.0/24) y subred privada sin IP pública (10.67.2.0/24).",
+      "Garantizar la confidencialidad e integridad de datos personales de clientes (RUT, correo, teléfono, dirección) conforme a la Ley 21.719 y Ley 21.663.",
+      "Aplicar el principio de mínimo privilegio en identidades IAM (LabRole), Security Groups de AWS, acceso administrativo web y permisos de motor MariaDB.",
+      "Implementar cifrado robusto en tránsito (HTTPS/TLS) y en reposo (volúmenes EBS cifrados con KMS AES-256), junto con trazabilidad continua vía AWS CloudTrail."
+    ],
+    "lineamientosAcceso": {
+      "iam": "Uso exclusivo de roles IAM bajo mínimo privilegio (LabRole en instancia EC2) eliminando credenciales estáticas AWS en el servidor. Restricción de administración SSH (puerto 22) únicamente desde la IP autorizada del equipo auditor.",
+      "mfa": "Autenticación multifactor (MFA) obligatoria para acceso a consolas administrativas y cuentas con privilegios elevados conforme a controles A.5.17 y A.8.5 de ISO/IEC 27001:2022.",
+      "criptografia": "Cifrado en tránsito mediante TLS 1.2/1.3 (HTTPS en puerto 443 con redirección permanente desde HTTP 80 y cabecera HSTS) y cifrado en reposo AES-256 en todos los volúmenes EBS de las instancias EC2."
+    }
+  },
+  "activos": [
+    {
+      "id": "ACT-01",
+      "nombre": "Enlace WAN Proveedor ISP",
+      "entorno": "On-Premise",
+      "tipo": "Enlace / Red",
+      "zona": "WAN (VLAN 99)",
+      "ip": "203.0.113.18",
+      "servicio": "Enlace Internet",
+      "clasificacion": "Pública",
+      "responsable": "ISP / Infraestructura TI"
+    },
+    {
+      "id": "ACT-02",
+      "nombre": "Router de Borde Cisco",
+      "entorno": "On-Premise",
+      "tipo": "Dispositivo de Red",
+      "zona": "Perímetro (VLAN 99/100/10/20)",
+      "ip": "200.100.0.6/29",
+      "servicio": "NAT / Enrutamiento / DHCP",
+      "clasificacion": "Confidencial",
+      "responsable": "Administrador de Redes"
+    },
+    {
+      "id": "ACT-03",
+      "nombre": "Switch DMZ Cisco",
+      "entorno": "On-Premise",
+      "tipo": "Conmutador L2",
+      "zona": "DMZ (VLAN 99/100)",
+      "ip": "N/A (Capa 2)",
+      "servicio": "Troncal / Acceso DMZ",
+      "clasificacion": "Interna",
+      "responsable": "Administrador de Redes"
+    },
+    {
+      "id": "ACT-04",
+      "nombre": "Servidor Web On-Premise",
+      "entorno": "On-Premise",
+      "tipo": "Servidor Linux",
+      "zona": "DMZ (VLAN 100)",
+      "ip": "200.100.0.1/29",
+      "servicio": "Apache 2.4 + PHP 8.3 (80), SSH (22)",
+      "clasificacion": "Confidencial",
+      "responsable": "Área Sistemas Web"
+    },
+    {
+      "id": "ACT-05",
+      "nombre": "Servidor Base de Datos On-Premise",
+      "entorno": "On-Premise",
+      "tipo": "Servidor BD",
+      "zona": "DMZ (VLAN 100)",
+      "ip": "200.100.0.3/29",
+      "servicio": "MariaDB 10.11 (3306) inka_db, SSH (22)",
+      "clasificacion": "Confidencial",
+      "responsable": "DBA / Seguridad TI"
+    },
+    {
+      "id": "ACT-06",
+      "nombre": "Switch 1 y LAN Usuarios",
+      "entorno": "On-Premise",
+      "tipo": "Red Interna",
+      "zona": "LAN Usuarios (VLAN 10)",
+      "ip": "192.168.10.0/24",
+      "servicio": "Estaciones de Trabajo / Auditoría",
+      "clasificacion": "Interna",
+      "responsable": "Soporte TI"
+    },
+    {
+      "id": "ACT-07",
+      "nombre": "Switch 2 y Servidor de Archivos",
+      "entorno": "On-Premise",
+      "tipo": "Servidor Archivos",
+      "zona": "LAN Servidores (VLAN 20)",
+      "ip": "192.168.20.10/24",
+      "servicio": "Samba (445), SSH (22)",
+      "clasificacion": "Confidencial",
+      "responsable": "Infraestructura TI"
+    },
+    {
+      "id": "ACT-08",
+      "nombre": "VPC Destino vpc-inka-g67",
+      "entorno": "On-Cloud (AWS)",
+      "tipo": "Red Virtual Cloud",
+      "zona": "us-east-1 (N. Virginia)",
+      "ip": "10.67.0.0/16",
+      "servicio": "VPC + IGW + Route Tables",
+      "clasificacion": "Interna",
+      "responsable": "Arquitecto Cloud Grupo 67"
+    },
+    {
+      "id": "ACT-09",
+      "nombre": "EC2 Servidor Web (ec2-web-inka-g67)",
+      "entorno": "On-Cloud (AWS)",
+      "tipo": "Instancia EC2 t2/t3.micro",
+      "zona": "Subred Pública 10.67.1.0/24",
+      "ip": "3.238.239.150 / 10.67.1.10",
+      "servicio": "Apache 2.4 + PHP 8.3 HTTPS (443), SSH (22)",
+      "clasificacion": "Confidencial",
+      "responsable": "DevSecOps Grupo 67"
+    },
+    {
+      "id": "ACT-10",
+      "nombre": "EC2 Base de Datos (ec2-db-inka-g67)",
+      "entorno": "On-Cloud (AWS)",
+      "tipo": "Instancia EC2 t2/t3.micro",
+      "zona": "Subred Privada 10.67.2.0/24",
+      "ip": "10.67.2.20 (Sin IP Pública)",
+      "servicio": "MariaDB 10.11 (3306) base inka_g67",
+      "clasificacion": "Confidencial",
+      "responsable": "DBA Cloud Grupo 67"
+    },
+    {
+      "id": "ACT-11",
+      "nombre": "Volúmenes EBS Cifrados (Web y BD)",
+      "entorno": "On-Cloud (AWS)",
+      "tipo": "Almacenamiento Bloque",
+      "zona": "us-east-1a",
+      "ip": "Adjunto a EC2 Web/BD",
+      "servicio": "Cifrado KMS AES-256 en reposo",
+      "clasificacion": "Confidencial",
+      "responsable": "Arquitecto Cloud Grupo 67"
+    },
+    {
+      "id": "ACT-12",
+      "nombre": "AWS CloudTrail (trail-inka-g67)",
+      "entorno": "On-Cloud (AWS)",
+      "tipo": "Auditoría y Trazabilidad",
+      "zona": "us-east-1 / S3",
+      "ip": "Servicio Gestionado AWS",
+      "servicio": "Registro eventos API y gobernanza",
+      "clasificacion": "Confidencial",
+      "responsable": "Oficial de Seguridad TI"
+    }
+  ],
+  "hallazgos": [
+    {
+      "codigo": "H-G67-01",
+      "activo": "ACT-05 / Servidor Base de Datos",
+      "vector": "Exposición de Red",
+      "severidad": "Crítica",
+      "titulo": "Base de datos alojada en segmento DMZ con direccionamiento público",
+      "descripcion": "En la topología on-premise el servidor MariaDB (200.100.0.3/29) reside en la misma VLAN 100 (DMZ) que el servidor web expuesto a Internet, permitiendo superficie de ataque directa sobre el puerto 3306.",
+      "evidencia": "Tabla 2.2 Pauta INKA: Base de datos ens2 200.100.0.3/29 en VLAN 100 (DMZ) junto a Servidor Web 200.100.0.1/29.",
+      "remediacion": "Migración de MariaDB a instancia EC2 sin IP pública en subred privada aislada 10.67.2.0/24 (10.67.2.20) y Security Group sg-db-inka-g67 aceptando puerto 3306 únicamente desde sg-web-inka-g67.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.20",
+        "A.8.22"
+      ]
+    },
+    {
+      "codigo": "H-G67-02",
+      "activo": "ACT-04 / Plataforma Web (admin.php)",
+      "vector": "Identidad",
+      "severidad": "Crítica",
+      "titulo": "Panel de administración sin autenticación ni control de acceso (CWE-306)",
+      "descripcion": "El archivo admin.php consulta y renderiza directamente la tabla de pedidos y datos personales sensibles de clientes (nombre, RUT, correo, teléfono, dirección) sin verificar sesión ni identidad.",
+      "evidencia": "Inspección admin.php líneas 1-10: ejecuta SELECT sobre pedidos INNER JOIN clientes sin validar $_SESSION['admin_authenticated'].",
+      "remediacion": "Implementación de login obligatorio con hash Bcrypt (password_verify), regeneración de ID de sesión, bloqueo temporal anti-fuerza bruta y cierre de sesión con CSRF.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.5.15",
+        "A.5.34",
+        "A.8.3",
+        "A.8.5"
+      ]
+    },
+    {
+      "codigo": "H-G67-03",
+      "activo": "ACT-04 / Plataforma Web (config.php.bak)",
+      "vector": "Misconfigurations",
+      "severidad": "Crítica",
+      "titulo": "Archivo de respaldo expuesto con credenciales por defecto en texto plano (CWE-530 / CWE-798)",
+      "descripcion": "El repositorio incluye config.php.bak accesible vía HTTP dentro del directorio web público, revelando credenciales de BD y usuario administrativo por defecto ('cisco' / 'cisco').",
+      "evidencia": "Archivo config.php.bak líneas 2-7: define('ADMIN_DEFAULT_USER', 'cisco'); define('ADMIN_DEFAULT_PASS', 'cisco');",
+      "remediacion": "Eliminación de config.php.bak del servidor y rama de producción, más reglas FilesMatch en .htaccess bloqueando acceso HTTP (403) a .bak, .env, .sql y config.php.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.9",
+        "A.8.28"
+      ]
+    },
+    {
+      "codigo": "H-G67-04",
+      "activo": "ACT-04 / Plataforma Web (config.php)",
+      "vector": "Identidad",
+      "severidad": "Alta",
+      "titulo": "Credenciales de conexión a base de datos hardcodeadas en el código fuente (CWE-798)",
+      "descripcion": "config.php contiene usuario, contraseña ('Inka2026!') e IP de base de datos escritos directamente en el código PHP versionado en Git.",
+      "evidencia": "config.php líneas 2-5: define('DB_USER', 'inka_app'); define('DB_PASS', 'Inka2026!');",
+      "remediacion": "Externalización de credenciales hacia /etc/inka/inka.env fuera de /var/www/html con permisos 640 (root:www-data) y exclusión en .gitignore.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.5.17",
+        "A.8.25",
+        "A.8.28"
+      ]
+    },
+    {
+      "codigo": "H-G67-05",
+      "activo": "ACT-05 / Base de Datos (inka_db.sql)",
+      "vector": "Identidad",
+      "severidad": "Crítica",
+      "titulo": "Privilegios excesivos de superusuario y origen comodín en MariaDB (CWE-250)",
+      "descripcion": "El script SQL crea el usuario de aplicación 'inka_app'@'%' permitiendo conexiones desde cualquier host y le otorga ALL PRIVILEGES ON *.* WITH GRANT OPTION.",
+      "evidencia": "inka_db.sql líneas 56-57: GRANT ALL PRIVILEGES ON *.* TO 'inka_app'@'%' WITH GRANT OPTION;",
+      "remediacion": "Restricción del usuario a 'inka_app'@'10.67.1.%' con contraseña robusta y permisos mínimos (SELECT, INSERT, UPDATE) exclusivamente sobre inka_g67.*.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.5.15",
+        "A.5.18",
+        "A.8.2"
+      ]
+    },
+    {
+      "codigo": "H-G67-06",
+      "activo": "ACT-04 / Plataforma Web (HTTP 80)",
+      "vector": "Datos en Tránsito/Reposo",
+      "severidad": "Alta",
+      "titulo": "Transmisión de datos personales y sesiones en texto claro sobre HTTP (CWE-319)",
+      "descripcion": "La plataforma opera exclusivamente en puerto 80 sin cifrado TLS, exponiendo formularios de checkout con RUT, correo, teléfono, dirección y cookies de sesión a intercepción.",
+      "evidencia": "Especificación 3.1 Pauta INKA: Apache 2.4 + PHP 8.3 sobre protocolo HTTP (puerto 80) sin VirtualHost SSL.",
+      "remediacion": "Habilitación de TLS/HTTPS en puerto 443 con certificado X.509, redirección permanente 301 desde HTTP 80 y cabecera Strict-Transport-Security (HSTS).",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.21",
+        "A.8.24"
+      ]
+    },
+    {
+      "codigo": "H-G67-07",
+      "activo": "ACT-11 / Almacenamiento EC2 Web y BD",
+      "vector": "Datos en Tránsito/Reposo",
+      "severidad": "Alta",
+      "titulo": "Ausencia de cifrado en reposo para volúmenes de almacenamiento de datos",
+      "descripcion": "Los discos del sistema operativo y almacenamiento de la base de datos inka_db carecen de cifrado criptográfico en reposo frente a acceso físico o snapshots no autorizados.",
+      "evidencia": "Requerimiento 4.3 de migración segura: necesidad de cifrar volúmenes EBS mediante KMS/AES-256.",
+      "remediacion": "Activación de cifrado EBS KMS AES-256 en los volúmenes raíz de ec2-web-inka-g67 y ec2-db-inka-g67.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.24"
+      ]
+    },
+    {
+      "codigo": "H-G67-08",
+      "activo": "ACT-04 / Formularios Web PHP",
+      "vector": "Misconfigurations",
+      "severidad": "Alta",
+      "titulo": "Ausencia de tokens Anti-CSRF en operaciones de modificación de estado (CWE-352)",
+      "descripcion": "Los formularios POST en index.php, carrito.php, checkout.php y admin.php carecen de validación de origen mediante tokens criptográficos de sesión.",
+      "evidencia": "Inspección de carrito.php y checkout.php: procesamiento directo de $_POST sin verificación de token anti-CSRF.",
+      "remediacion": "Generación de token aleatorio de 256 bits por sesión (random_bytes(32)) y validación en tiempo constante (hash_equals) en cada petición POST.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.26",
+        "A.8.28"
+      ]
+    },
+    {
+      "codigo": "H-G67-09",
+      "activo": "ACT-04 / Gestión de Sesiones PHP",
+      "vector": "Misconfigurations",
+      "severidad": "Media",
+      "titulo": "Cookies de sesión sin banderas HttpOnly, Secure ni SameSite (CWE-614 / CWE-1004)",
+      "descripcion": "session_start() se invoca con parámetros por defecto de PHP sin forzar modo estricto ni protección de cookies frente a scripts o envíos cross-site.",
+      "evidencia": "index.php, carrito.php y checkout.php línea 2: llamada directa a session_start() sin session_set_cookie_params().",
+      "remediacion": "Módulo security.php aplicando session.use_strict_mode=1, httponly=true, secure=true (bajo HTTPS) y samesite=Lax.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.9",
+        "A.8.26"
+      ]
+    },
+    {
+      "codigo": "H-G67-10",
+      "activo": "ACT-04 / checkout.php y config.php",
+      "vector": "Misconfigurations",
+      "severidad": "Media",
+      "titulo": "Divulgación de mensajes internos de error de base de datos al usuario (CWE-209)",
+      "descripcion": "Ante una excepción SQL en checkout.php, el sistema concatena $e->getMessage() en la alerta HTML visible al cliente, filtrando detalles del esquema interno.",
+      "evidencia": "checkout.php línea 80: $error = 'Error al registrar el pedido en la base de datos: ' . $e->getMessage();",
+      "remediacion": "Desactivación de display_errors, registro detallado en error_log() del servidor y respuesta genérica segura hacia el cliente.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.28"
+      ]
+    },
+    {
+      "codigo": "H-G67-11",
+      "activo": "ACT-04 / checkout.php, index.php y carrito.php",
+      "vector": "Misconfigurations",
+      "severidad": "Media",
+      "titulo": "Condición de carrera en descuento de stock y falta de validación de RUT (CWE-20 / CWE-362)",
+      "descripcion": "checkout.php actualiza stock con GREATEST(0, stock - ?) sin bloquear filas ni validar disponibilidad real, y acepta RUT o correos mal formados.",
+      "evidencia": "checkout.php línea 67: UPDATE productos SET stock = GREATEST(0, stock - ?) sin SELECT ... FOR UPDATE ni validación Módulo 11.",
+      "remediacion": "Transacción con bloqueo pesimista FOR UPDATE, verificación stock >= cantidad, validación de RUT chileno Módulo 11 y filtros estrictos de entrada.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.26",
+        "A.8.28"
+      ]
+    },
+    {
+      "codigo": "H-G67-12",
+      "activo": "ACT-12 / Infraestructura AWS",
+      "vector": "Misconfigurations",
+      "severidad": "Alta",
+      "titulo": "Falta de trazabilidad administrativa y cabeceras HTTP defensivas (CWE-693)",
+      "descripcion": "La plataforma web carece de cabeceras X-Frame-Options, CSP y X-Content-Type-Options, y el entorno carece de registro centralizado de eventos administrativos.",
+      "evidencia": "Ausencia de mod_headers en Apache y necesidad de activar AWS CloudTrail según punto 4.3 de la pauta.",
+      "remediacion": "Configuración de cabeceras HTTP defensivas + Cache-Control: no-store en admin.php, y activación de AWS CloudTrail (trail-inka-g67) con validación de integridad.",
+      "estado": "Remediado",
+      "controlesSoA": [
+        "A.8.9",
+        "A.8.15"
+      ]
+    }
+  ],
+  "responsabilidadCompartida": [
+    {
+      "capa": "Seguridad física de centros de datos, energía y control ambiental",
+      "aws": "Responsable (Instalaciones globales AWS)",
+      "inka": "No aplica (Delegado a AWS)",
+      "evidencia": "Certificaciones SOC 2 / ISO 27001 de infraestructura física AWS"
+    },
+    {
+      "capa": "Hardware de cómputo, almacenamiento físico, redes subyacentes e hipervisor",
+      "aws": "Responsable (Aislamiento Nitro/Xen y hardware)",
+      "inka": "No aplica (Delegado a AWS)",
+      "evidencia": "Instancias EC2 desplegadas en región us-east-1"
+    },
+    {
+      "capa": "Configuración de VPC (10.67.0.0/16), Subredes, IGW y Tablas de Enrutamiento",
+      "aws": "Provee servicio gestionado VPC",
+      "inka": "Responsable (Diseño y aislamiento público/privado)",
+      "evidencia": "vpc-inka-g67, subred-publica-web-g67 (10.67.1.0/24), subred-privada-db-g67 (10.67.2.0/24)"
+    },
+    {
+      "capa": "Firewalls virtuales (Security Groups) y control de tráfico entre capas",
+      "aws": "Ejecuta filtrado stateful a nivel de hipervisor",
+      "inka": "Responsable (Reglas de mínimo privilegio)",
+      "evidencia": "sg-web-inka-g67 (80/443 y 22 My IP) y sg-db-inka-g67 (3306 solo desde sg-web)"
+    },
+    {
+      "capa": "Sistema Operativo invitado (Ubuntu Server 24.04), paquetes y endurecimiento",
+      "aws": "Provee AMI base oficial",
+      "inka": "Responsable (Actualizaciones, SSH, permisos y servicios)",
+      "evidencia": "Instancias ec2-web-inka-g67 y ec2-db-inka-g67 actualizadas y sin servicios residuales"
+    },
+    {
+      "capa": "Motor de Base de Datos MariaDB 10.11, esquema inka_g67 y privilegios SQL",
+      "aws": "No aplica (Modelo EC2 IaaS)",
+      "inka": "Responsable (Endurecimiento MariaDB y usuario mínimo privilegio)",
+      "evidencia": "Usuario 'inka_app'@'10.67.1.%' con SELECT, INSERT, UPDATE solo en inka_g67.*"
+    },
+    {
+      "capa": "Código fuente PHP, validación de entradas, CSRF, sesiones y gestión de secretos",
+      "aws": "No aplica",
+      "inka": "Responsable (Remediación integral y archivo /etc/inka/inka.env)",
+      "evidencia": "Repositorio nikalvito/darsr-grupo-mati-nico rama proyecto-arreglado"
+    },
+    {
+      "capa": "Cifrado de datos en tránsito (TLS/HTTPS) y en reposo (KMS EBS)",
+      "aws": "Provee servicio AWS KMS y primitivas de cifrado",
+      "inka": "Responsable (Activar cifrado EBS y configurar TLS en Apache)",
+      "evidencia": "Volúmenes EBS Encrypted=True y VirtualHost SSL puerto 443 activo"
+    },
+    {
+      "capa": "Gestión de Identidades (IAM), roles de instancia y control de presupuesto",
+      "aws": "Provee motor IAM y controles de cuenta Learner Lab",
+      "inka": "Responsable (Asignar LabRole y monitorear consumo)",
+      "evidencia": "LabRole asociado a EC2 y monitoreo activo de créditos del laboratorio"
+    },
+    {
+      "capa": "Trazabilidad y auditoría de eventos administrativos API",
+      "aws": "Provee servicio AWS CloudTrail y almacenamiento S3",
+      "inka": "Responsable (Habilitar trail-inka-g67 y revisar eventos)",
+      "evidencia": "Trail activo trail-inka-g67 con Log File Validation habilitado"
+    }
+  ],
+  "soa": [
+    {
+      "control": "A.5.1",
+      "dominio": "Organizacional",
+      "nombre": "Políticas para la seguridad de la información",
+      "aplica": "Aplica",
+      "justificacion": "Establece el marco rector general y específico (on-premise y on-cloud) alineado a ISO 27001, NIST CSF 2.0 y leyes chilenas 21.663 y 21.719.",
+      "hallazgos": [
+        "H-G67-01",
+        "H-G67-12"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.5.15",
+      "dominio": "Organizacional",
+      "nombre": "Control de acceso",
+      "aplica": "Aplica",
+      "justificacion": "Restringe el acceso lógico tanto al panel administrativo web como al motor de base de datos según necesidad operativa.",
+      "hallazgos": [
+        "H-G67-02",
+        "H-G67-05"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.5.17",
+      "dominio": "Organizacional",
+      "nombre": "Información de autenticación",
+      "aplica": "Aplica",
+      "justificacion": "Elimina contraseñas por defecto ('cisco') y credenciales en texto plano, imponiendo hashes Bcrypt y variables protegidas fuera del webroot.",
+      "hallazgos": [
+        "H-G67-03",
+        "H-G67-04"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.5.18",
+      "dominio": "Organizacional",
+      "nombre": "Derechos de acceso",
+      "aplica": "Aplica",
+      "justificacion": "Revoca privilegios globales GRANT ALL ON *.* en MariaDB, asignando únicamente permisos operativos sobre inka_g67.",
+      "hallazgos": [
+        "H-G67-05"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.5.23",
+      "dominio": "Organizacional",
+      "nombre": "Seguridad de la información para el uso de servicios en la nube",
+      "aplica": "Aplica",
+      "justificacion": "Define arquitectura segura en AWS (VPC 10.67.0.0/16, responsabilidades compartidas y gobernanza activa).",
+      "hallazgos": [
+        "H-G67-01",
+        "H-G67-07"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.5.34",
+      "dominio": "Organizacional",
+      "nombre": "Privacidad y protección de datos personales (PII)",
+      "aplica": "Aplica",
+      "justificacion": "Protege RUT, correos, teléfonos y direcciones de clientes en checkout y admin.php dando cumplimiento a la Ley 21.719.",
+      "hallazgos": [
+        "H-G67-02",
+        "H-G67-06"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.2",
+      "dominio": "Tecnológico",
+      "nombre": "Derechos de acceso privilegiado",
+      "aplica": "Aplica",
+      "justificacion": "Controla cuentas administrativas en AWS (LabRole), sistema operativo (llaves SSH) y MariaDB (root solo local).",
+      "hallazgos": [
+        "H-G67-05"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.3",
+      "dominio": "Tecnológico",
+      "nombre": "Restricción del acceso a la información",
+      "aplica": "Aplica",
+      "justificacion": "Impide que usuarios anónimos consulten el listado general de pedidos y clientes en admin.php.",
+      "hallazgos": [
+        "H-G67-02"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.5",
+      "dominio": "Tecnológico",
+      "nombre": "Autenticación segura",
+      "aplica": "Aplica",
+      "justificacion": "Implementa verificación criptográfica de contraseñas, limitación de intentos fallidos y protección de sesión.",
+      "hallazgos": [
+        "H-G67-02",
+        "H-G67-09"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.9",
+      "dominio": "Tecnológico",
+      "nombre": "Gestión de la configuración",
+      "aplica": "Aplica",
+      "justificacion": "Endurece Apache (ServerTokens Prod, -Indexes, bloqueo de .bak/.env) y elimina configuraciones inseguras heredadas.",
+      "hallazgos": [
+        "H-G67-03",
+        "H-G67-09",
+        "H-G67-12"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.15",
+      "dominio": "Tecnológico",
+      "nombre": "Registro de eventos (Logging)",
+      "aplica": "Aplica",
+      "justificacion": "Activa AWS CloudTrail (trail-inka-g67) para trazabilidad de llamadas API y error_log interno en PHP.",
+      "hallazgos": [
+        "H-G67-10",
+        "H-G67-12"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.20",
+      "dominio": "Tecnológico",
+      "nombre": "Seguridad de redes",
+      "aplica": "Aplica",
+      "justificacion": "Asegura el perímetro virtual mediante Security Groups stateful con principio de mínimo privilegio.",
+      "hallazgos": [
+        "H-G67-01"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.21",
+      "dominio": "Tecnológico",
+      "nombre": "Seguridad de los servicios de red",
+      "aplica": "Aplica",
+      "justificacion": "Exige cifrado HTTPS/TLS para todos los servicios web publicados hacia Internet.",
+      "hallazgos": [
+        "H-G67-06"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.22",
+      "dominio": "Tecnológico",
+      "nombre": "Segregación de redes",
+      "aplica": "Aplica",
+      "justificacion": "Separa la capa de presentación (subred pública 10.67.1.0/24) de la capa de datos (subred privada 10.67.2.0/24 sin IP pública).",
+      "hallazgos": [
+        "H-G67-01"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.24",
+      "dominio": "Tecnológico",
+      "nombre": "Uso de la criptografía",
+      "aplica": "Aplica",
+      "justificacion": "Aplica TLS 1.2/1.3 en tránsito (Apache SSL) y cifrado KMS AES-256 en reposo (volúmenes EBS de Web y BD).",
+      "hallazgos": [
+        "H-G67-06",
+        "H-G67-07"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.25",
+      "dominio": "Tecnológico",
+      "nombre": "Ciclo de vida de desarrollo seguro",
+      "aplica": "Aplica",
+      "justificacion": "Separa ramas en GitHub (proyecto-viejo vs proyecto-arreglado), incorpora .gitignore y remueve secretos del repositorio.",
+      "hallazgos": [
+        "H-G67-04"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.26",
+      "dominio": "Tecnológico",
+      "nombre": "Requisitos de seguridad de las aplicaciones",
+      "aplica": "Aplica",
+      "justificacion": "Incorpora protección Anti-CSRF, cookies seguras (HttpOnly/SameSite) y transacciones atómicas de inventario.",
+      "hallazgos": [
+        "H-G67-08",
+        "H-G67-09",
+        "H-G67-11"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    },
+    {
+      "control": "A.8.28",
+      "dominio": "Tecnológico",
+      "nombre": "Codificación segura",
+      "aplica": "Aplica",
+      "justificacion": "Aplica consultas preparadas MySQLi, escape de salida HTML (htmlspecialchars UTF-8), validación de RUT Módulo 11 y manejo seguro de errores.",
+      "hallazgos": [
+        "H-G67-03",
+        "H-G67-04",
+        "H-G67-08",
+        "H-G67-10",
+        "H-G67-11"
+      ],
+      "estado": "Verificado",
+      "compliance": "CUMPLE"
+    }
+  ],
+  "migracion": [
+    {
+      "etapa": "Etapa 1: Gobernanza y Aseguramiento de Cuenta AWS",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "Región us-east-1 | Rol IAM LabRole | Control de Créditos AWS Academy Learner Lab",
+      "evidencia": "Verificación de rol preconfigurado LabRole bajo mínimo privilegio y monitoreo activo de presupuesto del laboratorio sin creación de llaves IAM estáticas."
+    },
+    {
+      "etapa": "Etapa 2: Implementación de VPC Segmentada (10.67.0.0/16)",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "vpc-inka-g67 (10.67.0.0/16) | subred-publica-web-g67 (10.67.1.0/24) | subred-privada-db-g67 (10.67.2.0/24) | igw-inka-g67",
+      "evidencia": "Tabla de enrutamiento pública con ruta 0.0.0.0/0 -> igw-inka-g67; tabla privada con ruta exclusivamente local 10.67.0.0/16 -> local."
+    },
+    {
+      "etapa": "Etapa 3: Security Groups y Despliegue EC2 con Cifrado EBS",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "ec2-web-inka-g67 (3.238.239.150 / 10.67.1.10) | ec2-db-inka-g67 (10.67.2.20, sin IP pública) | sg-06a371f471d3b695e | sg-01e889d4158b77986",
+      "evidencia": "Volúmenes EBS de ambas instancias cifrados con AES-256 (Encrypted=Yes). sg-db-inka-g67 permite TCP 3306 únicamente desde sg-web-inka-g67."
+    },
+    {
+      "etapa": "Etapa 4: Migración de Base de Datos MariaDB (inka_g67)",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "MariaDB 10.11 en 10.67.2.20:3306 | Base inka_g67 | Usuario 'inka_app'@'10.67.1.%'",
+      "evidencia": "Aprovisionamiento mediante proxy temporal cerrado tras instalación, ejecución de mysql_secure_installation e importación de inka_db.sql con privilegios mínimos."
+    },
+    {
+      "etapa": "Etapa 5: Despliegue Web Endurecido, Secretos y Cifrado TLS/HTTPS",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "Apache 2.4 + PHP 8.3 en https://3.238.239.150 | /etc/inka/inka.env (chmod 640) | Certificado X.509",
+      "evidencia": "Código desplegado desde rama proyecto-arreglado, redirección permanente HTTP 80 -> HTTPS 443, cabeceras de seguridad activas y bloqueo HTTP 403 sobre archivos sensibles."
+    },
+    {
+      "etapa": "Etapa 6: Trazabilidad CloudTrail y Verificación Compliance-as-Code",
+      "estado": "Completado",
+      "avance": 100,
+      "recursos": "AWS CloudTrail trail-inka-g67 | Script auditoria_inka_g67.py | Portal darsr-grupo-mati-nico.pages.dev",
+      "evidencia": "Registro activo de eventos API en S3 y validación automatizada con Nmap, Curl y AWS CLI demostrando cumplimiento integral de la SoA."
+    }
+  ],
+  "politicas": {
+    "general": {
+      "titulo": "Política General de Seguridad de la Información — Empresa INKA",
+      "objetivo": "Establecer los principios, directrices y controles obligatorios para proteger la confidencialidad, integridad y disponibilidad de los activos de información, sistemas comerciales y datos personales gestionados por Empresa INKA en sus entornos on-premise y cloud.",
+      "alcance": "Aplica a todos los colaboradores, administradores de sistemas, desarrolladores, proveedores externos y plataformas tecnológicas que procesan, almacenan o transmiten información de Empresa INKA.",
+      "roles": [
+        "Gerencia General / Comité de Seguridad: Aprobar la política y asignar recursos para el mantenimiento del SGSI.",
+        "Oficial de Seguridad de la Información (CISO): Supervisar el cumplimiento de la SoA ISO/IEC 27001:2022, gestionar incidentes y auditar controles.",
+        "Administradores Cloud y Sistemas: Implementar endurecimiento técnico, gestión de parches, respaldos y controles de red bajo mínimo privilegio.",
+        "Desarrolladores y Usuarios Internos: Cumplir prácticas de desarrollo seguro, resguardo de credenciales y protección de datos personales."
+      ],
+      "marcoNormativo": [
+        "ISO/IEC 27001:2022 — Sistemas de Gestión de la Seguridad de la Información (Anexo A).",
+        "ISO/IEC 27002:2022 — Controles de seguridad de la información.",
+        "NIST Cybersecurity Framework (CSF) 2.0 — Funciones Govern, Identify, Protect, Detect, Respond y Recover.",
+        "Ley N° 21.663 (Chile) — Ley Marco de Ciberseguridad e Infraestructura Crítica de la Información.",
+        "Ley N° 21.719 (Chile) — Regulación de la Protección y el Tratamiento de los Datos Personales."
+      ],
+      "lineamientos": "Todo activo crítico debe estar inventariado y clasificado; todo acceso debe regirse por mínimo privilegio y trazabilidad; toda información confidencial o personal debe cifrarse tanto en tránsito como en reposo.",
+      "sanciones": "El incumplimiento de estas disposiciones dará lugar a medidas disciplinarias internas conforme al Reglamento Interno de Orden, Higiene y Seguridad, sin perjuicio de las responsabilidades civiles o penales derivadas de las Leyes 21.663 y 21.719.",
+      "revision": "Revisión obligatoria de forma anual o ante cambios mayores de arquitectura tecnológica (como procesos de migración cloud) o incidentes de seguridad relevantes."
+    },
+    "onPremise": {
+      "titulo": "Política Específica de Seguridad para Infraestructura On-Premise",
+      "descripcion": "Regula la operación segura del centro de datos local de Empresa INKA y corrige las falencias detectadas en la topología heredada (VLAN 99 WAN, VLAN 100 DMZ, VLAN 10 Usuarios, VLAN 20 Servidores).",
+      "directrices": [
+        "Segregación estricta de zonas: Prohibición de alojar bases de datos corporativas dentro de la DMZ (200.100.0.0/29); todo repositorio de datos debe ubicarse en redes internas aisladas (Ref. H-G67-01 / Controles A.8.20, A.8.22).",
+        "Endurecimiento de servidores y gestión de configuraciones: Eliminación obligatoria de archivos de respaldo (.bak, .old), credenciales por defecto y servicios innecesarios en servidores Linux (Ref. H-G67-03 / Control A.8.9).",
+        "Control de acceso administrativo: Restricción de SSH (puerto 22) y carpetas compartidas Samba (puerto 445) mediante listas de control de acceso y autenticación robusta (Ref. H-G67-02 / Control A.5.15).",
+        "Protección de datos personales en aplicaciones locales: Implementación de control de acceso basado en roles y validación estricta de entradas en sistemas internos (Ref. H-G67-02, H-G67-11 / Controles A.5.34, A.8.28)."
+      ]
+    },
+    "onCloud": {
+      "titulo": "Política Específica de Seguridad para Entornos Cloud (Amazon Web Services)",
+      "descripcion": "Establece los controles técnicos obligatorios para el despliegue y operación de la plataforma de Empresa INKA en AWS (VPC 10.67.0.0/16), delimitando el Modelo de Responsabilidad Compartida.",
+      "directrices": [
+        "Gobernanza IAM, MFA y Mínimo Privilegio: Uso obligatorio de MFA en cuentas privilegiadas, asignación de roles IAM (LabRole) a instancias EC2 en lugar de llaves de acceso estáticas y control continuo de presupuesto (Ref. H-G67-04, H-G67-05 / Controles A.5.15, A.5.23, A.8.2).",
+        "Aislamiento de Red VPC y Security Groups: Alojamiento de servidores web en subred pública (10.67.1.0/24) con puertos 80/443 abiertos y SSH (22) restringido a IP administrativa; aislamiento obligatorio de bases de datos en subred privada (10.67.2.0/24) sin IP pública con puerto 3306 permitido exclusivamente desde el Security Group web (Ref. H-G67-01 / Controles A.8.20, A.8.22).",
+        "Cifrado Integral en Tránsito y Reposo: Exigencia de HTTPS/TLS con redirección automática desde HTTP y cabeceras HSTS para todo tráfico externo, junto con cifrado KMS AES-256 habilitado en el 100% de los volúmenes EBS (Ref. H-G67-06, H-G67-07 / Controles A.8.21, A.8.24).",
+        "Gestión Segura de Secretos y Desarrollo Seguro: Prohibición absoluta de almacenar contraseñas o tokens en repositorios Git; uso de archivos de entorno protegidos fuera del directorio web (/etc/inka/inka.env) y validación de código en rama protegida (Ref. H-G67-03, H-G67-04, H-G67-08 / Controles A.5.17, A.8.25, A.8.26).",
+        "Trazabilidad Continua y Compliance-as-Code: Registro inmutable de eventos administrativos mediante AWS CloudTrail (trail-inka-g67) y ejecución periódica de auditorías automatizadas (AWS CLI, Nmap, Curl) contrastadas contra la SoA (Ref. H-G67-12 / Controles A.8.15, A.8.9)."
+      ]
+    }
+  }
+}

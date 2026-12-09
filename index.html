@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SGSI & Compliance-as-Code | Empresa INKA — Grupo 67</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- BARRA SUPERIOR Y ACCIONES GLOBALES (NO SE IMPRIME) -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-badge">G67</div>
+      <div>
+        <h1>EMPRESA INKA — GOBERNANZA ACTIVA &amp; COMPLIANCE-AS-CODE</h1>
+        <p>Migración Segura On-Premise a AWS | ISO/IEC 27001:2022 • NIST CSF 2.0 • Leyes 21.663 y 21.719</p>
+      </div>
+    </div>
+    <div class="global-actions">
+      <button class="btn btn-outline" id="btn-export-json" title="Descargar /data/proyecto-grupo67.json">Exportar JSON</button>
+      <label class="btn btn-outline" style="cursor:pointer;">
+        Importar JSON
+        <input type="file" id="input-import-json" accept=".json" hidden />
+      </label>
+      <button class="btn btn-warning" id="btn-reset-data">Restaurar Base G67</button>
+      <button class="btn btn-primary" id="btn-generate-pdf">Generar Documento Técnico PDF</button>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN DE MÓDULOS (NO SE IMPRIME) -->
+  <nav class="tabs-nav no-print" id="tabs-nav">
+    <button class="tab-btn active" data-tab="resumen">1. Panel Resumen</button>
+    <button class="tab-btn" data-tab="alcance">2. Alcance SGSI</button>
+    <button class="tab-btn" data-tab="inventario">3. Inventario Activos</button>
+    <button class="tab-btn" data-tab="auditoria">4. Auditoría Brechas</button>
+    <button class="tab-btn" data-tab="responsabilidad">5. Resp. Compartida</button>
+    <button class="tab-btn" data-tab="soa">6. SoA ISO 27001</button>
+    <button class="tab-btn" data-tab="migracion">7. Plan Migración</button>
+    <button class="tab-btn" data-tab="compliance">8. Compliance Check</button>
+    <button class="tab-btn" data-tab="politicas">9. Políticas Seguridad</button>
+  </nav>
+
+  <!-- CONTENEDOR INTERACTIVO WEB (NO SE IMPRIME) -->
+  <main class="container no-print">
+    <!-- TAB 1: PANEL DE RESUMEN -->
+    <section id="tab-resumen" class="tab-panel active">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Panel Ejecutivo de Cumplimiento y Gobernanza — Grupo 67</h2>
+            <p class="muted">Indicadores calculados automáticamente en tiempo real a partir del inventario, hallazgos, SoA y etapas de migración.</p>
+          </div>
+          <span class="badge badge-success" id="badge-global-status">SGSI OPERATIVO</span>
+        </div>
+
+        <div class="kpi-grid" id="kpi-grid"></div>
+
+        <div class="grid-2" style="margin-top:1.5rem;">
+          <div class="subcard">
+            <h3>Datos de Portada del Proyecto (Sección 0 del PDF)</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Integrante 1 (Nombre Completo)</label>
+                <input type="text" id="meta-int1" />
+              </div>
+              <div class="form-group">
+                <label>Integrante 2 (Nombre Completo)</label>
+                <input type="text" id="meta-int2" />
+              </div>
+              <div class="form-group">
+                <label>URL Plataforma Cloudflare Pages</label>
+                <input type="text" id="meta-url-web" />
+              </div>
+              <div class="form-group">
+                <label>URL Repositorio GitHub</label>
+                <input type="text" id="meta-url-repo" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btn-save-meta">Guardar Metadatos de Portada</button>
+          </div>
+
+          <div class="subcard">
+            <h3>Distribución de Hallazgos por Vector de Riesgo</h3>
+            <div id="vector-bars" class="bars-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ALCANCE SGSI -->
+    <section id="tab-alcance" class="tab-panel">
+      <div class="card">
+        <h2>Alcance del SGSI, Objetivos y Lineamientos de Acceso</h2>
+        <div class="form-group">
+          <label>Definición del Alcance del SGSI (Empresa INKA)</label>
+          <textarea id="alcance-desc" rows="4"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Objetivos de Seguridad de la Migración (uno por línea)</label>
+          <textarea id="alcance-objetivos" rows="5"></textarea>
+        </div>
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Lineamiento IAM y Mínimo Privilegio</label>
+            <textarea id="alcance-iam" rows="4"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Lineamiento MFA Obligatorio</label>
+            <textarea id="alcance-mfa" rows="4"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Lineamiento Criptografía (Tránsito / Reposo)</label>
+            <textarea id="alcance-cripto" rows="4"></textarea>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="btn-save-alcance">Guardar Alcance del SGSI</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: INVENTARIO DE ACTIVOS -->
+    <section id="tab-inventario" class="tab-panel">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Inventario de Activos Críticos (On-Premise y On-Cloud AWS)</h2>
+            <p class="muted">Clasificación de activos según sensibilidad de la información y zona de red.</p>
+          </div>
+        </div>
+
+        <form id="form-add-activo" class="inline-form">
+          <input type="text" id="act-nombre" placeholder="Nombre del activo" required />
+          <select id="act-entorno">
+            <option value="On-Premise">On-Premise</option>
+            <option value="On-Cloud (AWS)">On-Cloud (AWS)</option>
+          </select>
+          <input type="text" id="act-tipo" placeholder="Tipo (Ej: Servidor Linux)" required />
+          <input type="text" id="act-zona" placeholder="Zona / Subred" required />
+          <input type="text" id="act-ip" placeholder="Dirección IP / CIDR" required />
+          <input type="text" id="act-servicio" placeholder="Servicio / Puerto" required />
+          <select id="act-clasif">
+            <option value="Confidencial">Confidencial</option>
+            <option value="Interna">Interna</option>
+            <option value="Pública">Pública</option>
+          </select>
+          <input type="text" id="act-resp" placeholder="Responsable" required />
+          <button type="submit" class="btn btn-primary">+ Agregar Activo</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Activo</th>
+                <th>Entorno</th>
+                <th>Tipo</th>
+                <th>Zona / Subred</th>
+                <th>IP / CIDR</th>
+                <th>Servicio</th>
+                <th>Clasificación</th>
+                <th>Responsable</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-activos"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDITORÍA TÉCNICA DE BRECHAS -->
+    <section id="tab-auditoria" class="tab-panel">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Auditoría Técnica de Brechas y Misconfigurations (H-G67-XX)</h2>
+            <p class="muted">Diagnóstico ofensivo sobre topología on-premise, plataforma web PHP y script SQL de Empresa INKA.</p>
+          </div>
+          <select id="filter-vector" class="filter-select">
+            <option value="ALL">Todos los vectores de riesgo</option>
+            <option value="Identidad">Vector: Identidad</option>
+            <option value="Misconfigurations">Vector: Misconfigurations</option>
+            <option value="Datos en Tránsito/Reposo">Vector: Datos en Tránsito/Reposo</option>
+            <option value="Exposición de Red">Vector: Exposición de Red</option>
+          </select>
+        </div>
+
+        <div id="hallazgos-list" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MATRIZ DE RESPONSABILIDAD COMPARTIDA -->
+    <section id="tab-responsabilidad" class="tab-panel">
+      <div class="card">
+        <h2>Matriz de Responsabilidad Compartida (AWS vs. Empresa INKA)</h2>
+        <p class="muted">Delimitación explícita de controles operados por el proveedor cloud (seguridad DE la nube) y controles bajo responsabilidad de Empresa INKA (seguridad EN la nube).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capa / Dominio de Control</th>
+                <th>Responsabilidad AWS</th>
+                <th>Responsabilidad Empresa INKA (Grupo 67)</th>
+                <th>Evidencia de Implementación</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-responsabilidad"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: DECLARACIÓN DE APLICABILIDAD (SoA) -->
+    <section id="tab-soa" class="tab-panel">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Declaración de Aplicabilidad (SoA — ISO/IEC 27001:2022)</h2>
+            <p class="muted">Catálogo de controles del Anexo A vinculados directamente a los hallazgos H-G67-XX en reemplazo de la matriz clásica de riesgos.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Control</th>
+                <th>Dominio</th>
+                <th>Nombre del Control</th>
+                <th>Aplica</th>
+                <th>Justificación Técnica</th>
+                <th>Hallazgos</th>
+                <th>Estado SGSI</th>
+                <th>Compliance</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-soa"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: PLAN DE MIGRACIÓN Y EVIDENCIAS -->
+    <section id="tab-migracion" class="tab-panel">
+      <div class="card">
+        <h2>Plan de Migración Segura a AWS y Registro de Evidencias (Grupo 67)</h2>
+        <p class="muted">Arquitectura destino: VPC 10.67.0.0/16 | Web Pública 3.238.239.150 (10.67.1.10) | BD Privada 10.67.2.20 (inka_g67) | CloudTrail trail-inka-g67.</p>
+        <div id="migracion-list" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- TAB 8: VERIFICACIÓN AUTOMATIZADA (COMPLIANCE CHECK) -->
+    <section id="tab-compliance" class="tab-panel">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>Verificación Automatizada (Compliance-as-Code)</h2>
+            <p class="muted">Ingesta resultados técnicos en JSON (generados por <code>scripts/auditoria_inka_g67.py</code> con AWS CLI, Nmap y Curl) y contrasta automáticamente los controles de la SoA.</p>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <label class="btn btn-primary" style="cursor:pointer;">
+              Cargar Archivo JSON de Pruebas
+              <input type="file" id="input-audit-json" accept=".json" hidden />
+            </label>
+            <button class="btn btn-outline" id="btn-load-sample-audit">Cargar Evidencia Verificada G67</button>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:1rem;">
+          <label>Salida JSON de Auditoría Técnica (editable o pegado directo desde terminal)</label>
+          <textarea id="audit-json-textarea" rows="8" placeholder='Pegue aquí el contenido de resultado_auditoria_g67.json...'></textarea>
+        </div>
+        <button class="btn btn-success" id="btn-run-compliance">Evaluar Cumplimiento de Controles SoA</button>
+
+        <div id="compliance-summary" style="margin-top:1.25rem;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID Prueba</th>
+                <th>Verificación Técnica</th>
+                <th>Controles SoA Evaluados</th>
+                <th>Evidencia Técnica Recolectada</th>
+                <th>Dictamen</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-compliance"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 9: POLÍTICAS DE SEGURIDAD -->
+    <section id="tab-politicas" class="tab-panel">
+      <div class="card">
+        <h2>Estructura de Política General y Políticas Específicas (On-Premise / On-Cloud)</h2>
+        <p class="muted">Fundamentadas en ISO/IEC 27001:2022, ISO/IEC 27002:2022, NIST CSF 2.0, Ley 21.663 Marco de Ciberseguridad y Ley 21.719 de Protección de Datos Personales.</p>
+        <div id="politicas-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DOCUMENTO TÉCNICO COMPLETO PARA IMPRESIÓN / EXPORTACIÓN PDF (SECCIONES 0 A 9) -->
+  <div id="print-document" class="print-only"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+{
+  "meta": {
+    "grupo": 67,
+    "fechaEjecucion": "2026-12-08T23:05:00-03:00",
+    "webPublicIp": "3.238.239.150",
+    "vpcCidr": "10.67.0.0/16",
+    "herramientas": [
+      "AWS CLI v2",
+      "Python Socket/SSL/HTTP",
+      "Nmap"
+    ]
+  },
+  "pruebas": [
+    {
+      "id": "CHK-01",
+      "nombre": "Puerto 3306 (MariaDB) cerrado al exterior",
+      "controlesSoA": [
+        "A.8.20",
+        "A.8.22"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "Conexión TCP a 3.238.239.150:3306 rechazada/filtrada por Security Group sg-web-inka-g67."
+    },
+    {
+      "id": "CHK-02",
+      "nombre": "Redirección HTTP (80) a HTTPS (443) y TLS activo",
+      "controlesSoA": [
+        "A.8.21",
+        "A.8.24"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "HTTP/1.1 301 Moved Permanently -> https://3.238.239.150/ | TLSv1.3 activo."
+    },
+    {
+      "id": "CHK-03",
+      "nombre": "Cabeceras HTTP de seguridad (X-Frame-Options, nosniff, CSP, HSTS)",
+      "controlesSoA": [
+        "A.8.9",
+        "A.8.26"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Strict-Transport-Security presentes."
+    },
+    {
+      "id": "CHK-04",
+      "nombre": "Denegación de archivos sensibles (.env, config.php, config.php.bak, inka_db.sql)",
+      "controlesSoA": [
+        "A.5.17",
+        "A.8.9",
+        "A.8.28"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "Peticiones HTTPS a /config.php y /.env devuelven HTTP 403 Forbidden; /config.php.bak devuelve HTTP 403/404."
+    },
+    {
+      "id": "CHK-05",
+      "nombre": "Control de acceso obligatorio en panel administrativo (/admin.php)",
+      "controlesSoA": [
+        "A.5.15",
+        "A.5.34",
+        "A.8.3",
+        "A.8.5"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "GET /admin.php sin sesión retorna formulario de autenticación y oculta registros PII de clientes."
+    },
+    {
+      "id": "CHK-06",
+      "nombre": "Aislamiento de instancia BD en subred privada 10.67.2.0/24 sin IP pública",
+      "controlesSoA": [
+        "A.5.23",
+        "A.8.22"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "Instancia ec2-db-inka-g67 (10.67.2.20) posee PublicIpAddress=None en subred 10.67.2.0/24."
+    },
+    {
+      "id": "CHK-07",
+      "nombre": "Security Group BD bajo mínimo privilegio (3306 solo desde SG Web)",
+      "controlesSoA": [
+        "A.8.2",
+        "A.8.20"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "sg-01e889d4158b77986 autoriza TCP 3306 exclusivamente desde sg-06a371f471d3b695e."
+    },
+    {
+      "id": "CHK-08",
+      "nombre": "Cifrado en reposo AES-256 en volúmenes EBS de Web y BD",
+      "controlesSoA": [
+        "A.8.24"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "Volúmenes EBS asociados a instancias del Grupo 67 presentan Encrypted=True."
+    },
+    {
+      "id": "CHK-09",
+      "nombre": "Trazabilidad administrativa activa en AWS CloudTrail (trail-inka-g67)",
+      "controlesSoA": [
+        "A.5.1",
+        "A.8.15"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "aws cloudtrail get-trail-status --name trail-inka-g67 confirma IsLogging=True."
+    },
+    {
+      "id": "CHK-10",
+      "nombre": "Privilegios mínimos de aplicación en MariaDB (inka_g67) y control de código",
+      "controlesSoA": [
+        "A.5.18",
+        "A.8.25"
+      ],
+      "resultado": "CUMPLE",
+      "evidencia": "Usuario 'inka_app'@'10.67.1.%' limitado a SELECT, INSERT, UPDATE sobre inka_g67.*."
+    }
+  ]
+}
