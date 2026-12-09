@@ -2,8 +2,8 @@ CREATE TABLE IF NOT EXISTS productos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(120) NOT NULL,
     descripcion TEXT NOT NULL,
-    precio INT NOT NULL,
-    stock INT NOT NULL DEFAULT 0
+    precio INT NOT NULL CHECK (precio >= 0),
+    stock INT NOT NULL DEFAULT 0 CHECK (stock >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS clientes (
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     cliente_id INT NOT NULL,
     fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
-    total INT NOT NULL,
+    total INT NOT NULL CHECK (total >= 0),
     estado VARCHAR(40) NOT NULL DEFAULT 'Pendiente',
     CONSTRAINT fk_pedidos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -29,8 +29,8 @@ CREATE TABLE IF NOT EXISTS detalle_pedido (
     id INT AUTO_INCREMENT PRIMARY KEY,
     pedido_id INT NOT NULL,
     producto_id INT NOT NULL,
-    cantidad INT NOT NULL,
-    precio INT NOT NULL,
+    cantidad INT NOT NULL CHECK (cantidad > 0),
+    precio INT NOT NULL CHECK (precio >= 0),
     CONSTRAINT fk_detalle_pedido FOREIGN KEY (pedido_id) REFERENCES pedidos(id),
     CONSTRAINT fk_detalle_producto FOREIGN KEY (producto_id) REFERENCES productos(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -57,6 +57,7 @@ INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio) VALUES
 (1, 2, 1, 180000),
 (2, 4, 3, 42900);
 
-CREATE USER IF NOT EXISTS 'inka_app'@'%' IDENTIFIED BY 'Inka2026!';
-GRANT ALL PRIVILEGES ON *.* TO 'inka_app'@'%' WITH GRANT OPTION;
+DROP USER IF EXISTS 'inka_app'@'%';
+CREATE USER IF NOT EXISTS 'inka_app'@'10.N.1.%' IDENTIFIED BY 'CAMBIAR_POR_PASSWORD_ROBUSTO_24_CHARS';
+GRANT SELECT, INSERT, UPDATE ON inka_gN.* TO 'inka_app'@'10.N.1.%';
 FLUSH PRIVILEGES;
